@@ -124,17 +124,6 @@ final class Sync: NSObject, ObservableObject {
     // MARK: on and off
 
     func start() {
-        guard engine == nil else { return }
-        let database = CKContainer(identifier: Sync.containerID).privateCloudDatabase
-        var config = CKSyncEngine.Configuration(database: database, stateSerialization: meta.state, delegate: self)
-        config.automaticallySync = true
-        let engine = CKSyncEngine(config)
-        self.engine = engine
-        if meta.state == nil {
-            engine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: Sync.zoneID))])
-        }
-        UIApplication.shared.registerForRemoteNotifications()
-        Task.detached { await self.join() }
     }
 
     /// Off: this device's tabs leave the others, and nothing more goes up.
@@ -156,21 +145,7 @@ final class Sync: NSObject, ObservableObject {
 
     /// Everything Search keeps in iCloud, gone, for every device.
     func erase() {
-        let engine = self.engine ?? CKSyncEngine(CKSyncEngine.Configuration(
-            database: CKContainer(identifier: Sync.containerID).privateCloudDatabase,
-            stateSerialization: meta.state, delegate: self
-        ))
-        engine.state.add(pendingDatabaseChanges: [.deleteZone(Sync.zoneID)])
-        Task.detached {
-            try? await engine.sendChanges()
-            await MainActor.run {
-                self.engine = nil
-                self.meta = Meta(device: self.meta.device)
-                self.others = [:]
-                self.spaces = []
-                self.save()
-            }
-        }
+
     }
 
     /// Back in front: anything new from the other devices.
